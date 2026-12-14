@@ -5,6 +5,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing version tag to rebuild and publish (leave empty for test builds)
+        type: string
+        required: false
 concurrency:
   group: desktop-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
@@ -26,6 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
@@ -39,10 +45,21 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf rpm file libfuse2 webkit2gtk-driver xvfb imagemagick dbus
       - name: Verify tag matches desktop version
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || inputs.release_tag != ''
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: node scripts/release.mjs
+      - name: Native Perl for the OpenSSL build (Git Bash's own perl lacks modules it needs)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          perl=$(where.exe perl 2>/dev/null | tr -d '\r' | grep -iv '\\git\\' | head -n 1 || true)
+          if [ -z "$perl" ]; then
+            choco install strawberryperl -y --no-progress
+            perl='C:\Strawberry\perl\bin\perl.exe'
+          fi
+          "$perl" -MIPC::Cmd -MFindBin -e 'print "$^X $^V\n"'
+          echo "OPENSSL_SRC_PERL=$perl" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
@@ -81,7 +98,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    if: (github.ref_type == 'tag' && startsWith(github.ref_name, 'v')) || (github.ref == 'refs/heads/main' && startsWith(inputs.release_tag, 'v'))
     needs: desktop
     runs-on: ubuntu-24.04
     permissions:
@@ -93,6 +110,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: installers-*
@@ -109,5 +127,5 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
         run: gh release create "$TAG" --verify-tag --title "Simple-ID $TAG" --notes-file RELEASE_NOTES.md release/*
