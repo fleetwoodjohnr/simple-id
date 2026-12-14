@@ -21,7 +21,16 @@ import {
   Check,
   BookOpen,
 } from "lucide-react";
-import { type View, levels, review, match, normalize, report } from "./model";
+import {
+  type View,
+  levels,
+  reliability,
+  credibility,
+  review,
+  match,
+  normalize,
+  report,
+} from "./model";
 import { generate, formats, save } from "./export";
 import { Audit, LocalCheck } from "./Privacy";
 import { Mail, Phone, Globe, Users, Footprints } from "lucide-react";
@@ -718,14 +727,7 @@ function App() {
                         <label>
                           Source reliability
                           <select name="quality">
-                            {[
-                              "F · Unknown",
-                              "A · Reliable",
-                              "B · Usually reliable",
-                              "C · Fairly reliable",
-                              "D · Usually unreliable",
-                              "E · Unreliable",
-                            ].map((s) => (
+                            {reliability.map((s) => (
                               <option key={s}>{s}</option>
                             ))}
                           </select>
@@ -733,14 +735,7 @@ function App() {
                         <label>
                           Information credibility
                           <select name="credibility">
-                            {[
-                              "6 · Unknown",
-                              "1 · Confirmed independently",
-                              "2 · Probably true",
-                              "3 · Possibly true",
-                              "4 · Doubtful",
-                              "5 · Improbable",
-                            ].map((s) => (
+                            {credibility.map((s) => (
                               <option key={s}>{s}</option>
                             ))}
                           </select>

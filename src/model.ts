@@ -28,6 +28,22 @@ export type View = {
   rows: Row[];
   recovery?: string;
 };
+export const reliability = [
+  "F · Unknown",
+  "A · Reliable",
+  "B · Usually reliable",
+  "C · Fairly reliable",
+  "D · Usually unreliable",
+  "E · Unreliable",
+];
+export const credibility = [
+  "6 · Unknown",
+  "1 · Confirmed independently",
+  "2 · Probably true",
+  "3 · Possibly true",
+  "4 · Doubtful",
+  "5 · Improbable",
+];
 export const levels = [
   "Unverified",
   "Low confidence",
@@ -55,6 +71,20 @@ export function match(a: Row, b: Row) {
     return "Similar name only · identity unconfirmed";
   return "";
 }
+// A package password authenticates its contents, not its author. Only emit
+// known labels in metadata and never trust an imported timestamp as free text.
+function label(value: string | undefined, allowed: string[], fallback: string) {
+  return value && allowed.includes(value) ? value : fallback;
+}
+function recorded(value: string) {
+  if (
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(
+      value,
+    )
+  )
+    return "Unknown";
+  return Number.isFinite(Date.parse(value)) ? value : "Unknown";
+}
 export function report(rows: Row[], hideNames: boolean, reviewedOnly: boolean) {
   return rows
     .filter((r) => ["source", "manual"].includes(r.kind))
@@ -69,13 +99,16 @@ export function report(rows: Row[], hideNames: boolean, reviewedOnly: boolean) {
         {
           reference: "#" + r.id,
           subject: hideNames ? "Withheld" : (r.name ?? ""),
-          source:
-            hideNames && r.kind === "manual" ? "Manual" : (r.source ?? ""),
+          source: hideNames
+            ? r.kind === "manual"
+              ? "Manual"
+              : label(r.source, ["SEC", "GLEIF"], "Withheld")
+            : (r.source ?? ""),
           citation: hideNames ? "Withheld" : (r.url ?? ""),
-          recorded: r.created,
-          status: check?.confidence ?? "Unverified",
-          reliability: check?.quality ?? "Unknown",
-          credibility: check?.credibility ?? "Unknown",
+          recorded: recorded(r.created),
+          status: label(check?.confidence, levels, "Unverified"),
+          reliability: label(check?.quality, reliability, "Unknown"),
+          credibility: label(check?.credibility, credibility, "Unknown"),
           observation: hideNames ? "Withheld" : r.text,
           assessment: hideNames
             ? "Withheld"

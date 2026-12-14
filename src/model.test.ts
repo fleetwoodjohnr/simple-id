@@ -71,3 +71,48 @@ it("withholds reviewer notes from redacted reports", () => {
     "Restricted review",
   );
 });
+it("does not echo arbitrary imported metadata in redacted reports", () => {
+  const record = {
+    ...source,
+    kind: "source",
+    source: "Private",
+    created: "2026-01-01T00:00:00Z Private",
+  };
+  const assessment = {
+    ...source,
+    id: 2,
+    kind: "review",
+    evidence: 1,
+    quality: "A · Private",
+    credibility: "Private",
+    confidence: "Private",
+  };
+  const result = report([assessment, record], true, false);
+  expect(result).toHaveLength(1);
+  expect(JSON.stringify(result)).not.toContain("Private");
+  expect(result[0].status).toBe("Unverified");
+});
+it("retains standard labels and UTC dates when redacting", () => {
+  const record = {
+    ...source,
+    kind: "source",
+    source: "GLEIF",
+    created: "2026-01-01T00:00:00.123456Z",
+  };
+  const assessment = {
+    ...source,
+    id: 2,
+    kind: "review",
+    evidence: 1,
+    quality: "A · Reliable",
+    credibility: "2 · Probably true",
+    confidence: "High confidence",
+  };
+  expect(report([assessment, record], true, false)[0]).toMatchObject({
+    recorded: record.created,
+    status: assessment.confidence,
+    source: record.source,
+    reliability: assessment.quality,
+    credibility: assessment.credibility,
+  });
+});

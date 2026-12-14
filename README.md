@@ -1,5 +1,7 @@
 # Simple-ID
 
+[![Desktop checks](https://github.com/fleetwoodjohnr/simple-id/actions/workflows/ci.yml/badge.svg)](https://github.com/fleetwoodjohnr/simple-id/actions/workflows/ci.yml)
+
 Simple-ID is a local desktop workspace for recording authorized research, checking organization records, reviewing evidence and producing cited reports. **0.1.0 is an unsigned development build.** Use synthetic or approved test data. See [implementation status](tasks/todo.md) before evaluating a workflow.
 
 ![Synthetic evidence in the Linux desktop test](docs/evidence.png)
@@ -37,7 +39,7 @@ Run checks with
     npm audit --omit=dev
     cargo audit
 
-On Linux, after building the standalone executable, install tauri-driver, WebKitWebDriver, Xvfb, dbus-run-session and Python 3. Run `bash e2e/run.sh`. The test uses a private temporary profile and leaves synthetic screenshots in its printed directory. For an optional network test run `cargo test -p simple-id gleif_live -- --ignored`. Regular tests do not contact providers.
+On Linux, after building the standalone executable, install tauri-driver, WebKitWebDriver, Xvfb, dbus-run-session and Python 3. Run `bash e2e/run.sh`. The test uses a private temporary profile and leaves synthetic screenshots in its printed directory. For an optional network test run `cargo test -p simple-id gleif_live -- --ignored`. The optional SEC contract test requires an authorized administrative email in the SIMPLE_ID_SEC_CONTACT environment variable. Only run `cargo test -p simple-id sec_live -- --ignored` if you are authorized to send that contact to SEC EDGAR. Regular tests do not contact providers.
 
 Run `npm run tauri build` for local packaging. The workflow builds candidate installers on manual dispatch. Signing, updates and publication are pending. No automatic updates are enabled.
 

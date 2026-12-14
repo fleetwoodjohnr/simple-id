@@ -7,7 +7,8 @@
 - [x] Manual observations, notes, evidence review, corrections, and normalized local search
 - [x] Organization lookups by CIK and LEI, with fixed destinations and retrieval metadata
 - [x] Live GLEIF organization test
-- [ ] Live SEC test with an authorized operator contact and source-specific failure fixtures
+- [x] Synthetic SEC and GLEIF failure cases and optional live SEC test
+- [ ] Run live SEC test with an authorized operator contact
 - [x] Report preview, optional redaction and PDF, DOCX, Markdown, HTML, CSV and JSON writers
 - [ ] Validate all saved formats in native readers, including non-Latin text and hostile input
 - [ ] Complete attachments, bookmarks, case tags, retention, deletion, migrations and automatic backups
@@ -36,7 +37,8 @@
 - [ ] Test installers on clean Windows, macOS and Linux hosts and supported ARM64 targets
 - [ ] Accessibility, adversarial import, large-case performance and independent security reviews
 - [ ] Address dependency warnings and verify full vendored OpenSSL builds
-- [ ] Configure public repository, signing and provenance verification with protected keys
+- [x] Connect public GitHub repository and start desktop CI
+- [ ] Configure signing and provenance verification with protected keys
 - [ ] Stable, beta and development signed feeds, rollback protection, backup and migration rehearsals
 - [ ] Release documentation, reproducible install matrix and public release
 - [x] Local development AppImage workflow test in extract-and-run mode
