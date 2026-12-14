@@ -13,5 +13,6 @@ xvfb-run -a dbus-run-session -- bash -eu -c '
  driver=$!
  trap "kill $driver || true" EXIT
  sleep 2
+ if command -v import >/dev/null; then export E2E_X11_SHOTS="$DISPLAY"; fi
  python3 -B e2e/test.py
 '

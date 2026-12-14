@@ -1,5 +1,10 @@
 name: Desktop checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
 concurrency:
   group: desktop-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
@@ -11,12 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-22.04, bundles: 'deb,rpm,appimage'}
-          - {os: ubuntu-22.04-arm, bundles: 'deb,rpm,appimage'}
-          - {os: windows-2022, bundles: 'nsis,msi'}
-          - {os: windows-11-arm, bundles: nsis}
-          - {os: macos-15, bundles: dmg}
-          - {os: macos-15-intel, bundles: dmg}
+          - {os: ubuntu-22.04, platform: linux-x86_64, bundles: 'deb,rpm,appimage'}
+          - {os: ubuntu-22.04-arm, platform: linux-arm64, bundles: 'deb,rpm,appimage'}
+          - {os: windows-2022, platform: windows-x86_64, bundles: 'nsis,msi'}
+          - {os: windows-11-arm, platform: windows-arm64, bundles: nsis}
+          - {os: macos-15-intel, bundles: dmg, platform: macos-universal}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -33,24 +37,77 @@ jobs:
         with:
           key: ${{ matrix.os }}
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf rpm file libfuse2 webkit2gtk-driver xvfb
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf rpm file libfuse2 webkit2gtk-driver xvfb imagemagick dbus
+      - name: Verify tag matches desktop version
+        if: github.ref_type == 'tag'
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: node scripts/release.mjs
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
       - run: npm run build
       - run: cargo test --locked --workspace
-      - if: matrix.os == 'ubuntu-22.04'
+      - name: Audit Rust dependencies
+        if: matrix.os == 'ubuntu-22.04'
         run: |
           cargo install cargo-audit --locked
           cargo audit
+      - name: Test desktop in Xvfb
+        if: matrix.os == 'ubuntu-22.04'
+        timeout-minutes: 10
+        run: |
           cargo install tauri-driver --locked
           cargo build --locked -p simple-id --features tauri/custom-protocol
           bash e2e/run.sh
-      - if: github.event_name == 'workflow_dispatch'
-        run: npm run tauri build -- --bundles "${{ matrix.bundles }}" -- --locked
-      - if: github.event_name == 'workflow_dispatch'
+      - name: Build installers
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          root=target/release
+          extra=()
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+            extra=(--target universal-apple-darwin --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}')
+            root=target/universal-apple-darwin/release
+          fi
+          npx tauri build "${extra[@]}" --bundles '${{ matrix.bundles }}' -- --locked
+          node scripts/release.mjs "$root" '${{ matrix.platform }}' '${{ matrix.bundles }}'
+      - if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: simple-id-unsigned-${{ matrix.os }}
-          path: target/release/bundle/
+          name: installers-${{ matrix.platform }}
+          path: out/*
           if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: desktop
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: installers-*
+          path: release
+          merge-multiple: true
+      - name: Check installer count and hash downloads
+        run: |
+          cd release
+          test "$(find . -maxdepth 1 -type f | wc -l)" = 10
+          sha256sum Simple-ID_* > SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-checksums: release/SHA256SUMS
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --verify-tag --title "Simple-ID $TAG" --notes-file RELEASE_NOTES.md release/*

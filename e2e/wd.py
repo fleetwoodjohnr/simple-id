@@ -18,7 +18,7 @@ class Session:
         data = json.dumps(body).encode() if body is not None else None
         r = urllib.request.Request(B + path, data=data, method=method, headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(r, timeout=600) as resp:
+            with urllib.request.urlopen(r, timeout=60) as resp:
                 return json.loads(resp.read() or b"{}")
         except urllib.error.HTTPError as e:
             raise RuntimeError(f"{method} {path}: {e.read().decode(errors='replace')[:600]}") from None
