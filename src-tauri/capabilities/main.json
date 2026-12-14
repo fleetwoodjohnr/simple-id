@@ -1,0 +1,5 @@
+{
+ "identifier":"main",
+ "windows":["main"],
+ "permissions":["allow-initialized","allow-unlock","allow-action","allow-lock","allow-package-case","allow-export"]
+}

@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["crates/crypto","src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.90"
+repository = "https://github.com/fleetwoodjohnr/simple-id"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+zeroize = { version = "1", features = ["derive", "serde"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+# Key derivation and bulk encryption are deliberately heavy; keep debug builds and tests usable.
+[profile.dev]
+debug=0
+[profile.dev.package.argon2]
+opt-level=3
