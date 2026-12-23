@@ -1,7 +1,7 @@
-import { type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Search } from 'lucide-react'
 import { emptyQuery, isSearchable, type Query } from '../app/report'
-import { set, startSearch, toast, useApp } from '../app/store'
+import { call, run, set, startSearch, toast, useApp } from '../app/store'
 import { Btn, Card, Field, Page, Switch, inputCls } from '../ui'
 import { ReportView } from './Report'
 
@@ -14,6 +14,8 @@ function SearchForm() {
   const q = useApp((s) => s.draft)
   const searching = useApp((s) => s.searching)
   const change = (patch: Partial<Query>) => set({ draft: { ...q, ...patch } })
+  const [paid, setPaid] = useState(false)
+  useEffect(() => void run(async () => setPaid((await call<Record<string, boolean>>('key_status')).enformion_password ?? false)), [])
 
   const text = (key: 'first' | 'middle' | 'last' | 'email' | 'phone' | 'username' | 'address' | 'city' | 'state', label: string, extra: { id?: string; placeholder?: string; maxLength?: number } = {}) => (
     <Field label={label}>
@@ -28,7 +30,7 @@ function SearchForm() {
   }
 
   return (
-    <Page title="Search" description="Fill in what you know. More detail means fewer people with the same name.">
+    <Page title="Search" description="Fill in what you know. City, state, email or phone find far more of the right person than a name alone.">
       <form onSubmit={submit} className="mx-auto max-w-3xl space-y-4">
         <Card title="Name">
           <div className="grid gap-3 sm:grid-cols-3">
@@ -56,6 +58,12 @@ function SearchForm() {
             Check adult sites for the username
           </label>
         </Card>
+        {paid && (
+          <label className="flex items-center gap-2 text-[12.5px] text-text-2">
+            <Switch label="Use EnformionGO" checked={q.enformion} onChange={(enformion) => change({ enformion })} />
+            Use EnformionGO for this search (uses your monthly matches)
+          </label>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <Btn variant="primary" size="lg" type="submit" disabled={searching}>
             <Search className="size-4" />

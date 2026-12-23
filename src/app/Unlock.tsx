@@ -59,7 +59,7 @@ export function Unlock({ recovery, setRecovery }: { recovery: string; setRecover
   }
 
   return (
-    <Centered title={create ? 'Welcome to Simple-ID' : 'Simple-ID is locked'}>
+    <Centered title={create ? 'Welcome to Simple ID' : 'Simple ID is locked'}>
       <form onSubmit={submit} className="space-y-3">
         {create && <p className="text-[13px] leading-relaxed text-text-2">Search public records and open sources about a person. Saved reports are encrypted on this computer.</p>}
         <Field label={create ? 'New password (12 characters or more)' : 'Password or recovery key'}>

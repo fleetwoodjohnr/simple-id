@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { blocks, html, render } from './export'
 import { links } from './links'
-import { emptyQuery, judge, level, nameQuery, newReport, phoneFinding, trusted, type Finding, type Report } from './report'
+import { emptyQuery, inCategory, judge, level, nameQuery, newReport, phoneFinding, savable, trusted, type Finding, type Report } from './report'
 
 const finding = (key: string, extra: Partial<Finding> = {}): Finding => ({
   key,
@@ -44,6 +44,22 @@ describe('decisions', () => {
     expect(rejected.findings.filter((f) => level(f) === 'rejected').map((f) => f.key)).toEqual(['parent', 'child'])
     expect(titles(rejected, true)).not.toContain('child')
     expect(judge(rejected, 'parent', undefined).findings.every((f) => !f.verdict)).toBe(true)
+  })
+})
+
+describe('EnformionGO results', () => {
+  const paid = (): Report => ({
+    ...report(),
+    findings: [...report().findings, finding('paid-card', { category: 'enformion', strength: 'likely', address: '1 Secret St', verdict: 'yes' })],
+    statuses: { enformion: { status: 'done', message: '', count: 1 } },
+  })
+
+  it('are never saved, exported or filed with other records', async () => {
+    const kept = savable(paid())
+    expect(JSON.stringify(kept)).not.toContain('Secret')
+    expect(kept.statuses.enformion?.status).toBe('skipped')
+    for (const format of ['html', 'json'] as const) expect(new TextDecoder().decode(await render(paid(), format, true))).not.toContain('Secret')
+    expect(paid().findings.filter((f) => inCategory(f, 'contact'))).toEqual([])
   })
 })
 

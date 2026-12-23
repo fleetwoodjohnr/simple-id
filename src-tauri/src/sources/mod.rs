@@ -1,9 +1,12 @@
 //! The sources, and the one way they reach the network: HTTPS, a timeout, a size cap and a
 //! minimum interval per source.
 
+mod enformion;
 mod identity;
 mod records;
+mod states;
 mod username;
+mod web;
 
 use crate::search::{Match, Query};
 use serde::Serialize;
@@ -18,7 +21,8 @@ use std::{
 #[derive(Clone, Serialize, Debug, Default)]
 pub struct Finding {
     pub source: &'static str,
-    /// `court`, `watchlist`, `people`, `contact`, `work`, `donations`, `social` or `breaches`.
+    /// `court`, `watchlist`, `people`, `contact`, `work`, `donations`, `social`, `web`, `breaches`
+    /// or `enformion` (which is never saved).
     pub category: &'static str,
     pub title: String,
     pub fields: Vec<(String, String)>,
@@ -133,6 +137,12 @@ pub enum Input {
     Email,
     Username,
     Address,
+    /// Anything typed.
+    Any,
+    /// A name, or an email address to take a username from.
+    Guess,
+    /// A name, email or phone number, when the person asked for it.
+    Lookup,
 }
 
 #[derive(Serialize)]
@@ -148,13 +158,16 @@ pub struct Source {
 
 impl Source {
     pub fn applies(&self, q: &Query) -> bool {
-        !match self.input {
-            Input::Name => &q.last,
-            Input::Email => &q.email,
-            Input::Username => &q.username,
-            Input::Address => &q.address,
+        let given = |s: &String| !s.is_empty();
+        match self.input {
+            Input::Name => given(&q.last),
+            Input::Email => given(&q.email),
+            Input::Username => given(&q.username),
+            Input::Address => given(&q.address),
+            Input::Any => true,
+            Input::Guess => given(&q.last) || given(&q.email),
+            Input::Lookup => q.enformion && (given(&q.last) || given(&q.email) || given(&q.phone)),
         }
-        .is_empty()
     }
 }
 
@@ -173,6 +186,9 @@ macro_rules! sources {
 }
 
 sources! {
+    ("web", "Web search", Any, "api.tavily.com or www.bing.com", "Name, city, state, and any email, phone, username or address", "Profiles, obituaries, court stories and directory pages. Uses Tavily with a key, otherwise Bing.", web::search),
+    ("news", "News", Name, "news.google.com", "Name, city and state", "Local stories and death notices.", web::news),
+    ("states", "State records", Name, "Open data sites of CO, CT, DE, IL, NY, OR, TX, WA", "Name and state", "Licences, business officers and agents, medical conduct actions and King County bookings. Other states publish none here.", states::search),
     ("fbi", "FBI Wanted", Name, "api.fbi.gov", "Name", "Wanted and missing persons notices.", records::fbi),
     ("bop", "Federal inmate locator", Name, "www.bop.gov", "Name", "Federal prison records since 1982. State prisons are separate: use the links.", records::bop),
     ("ofac", "OFAC sanctions", Name, "sanctionslistservice.ofac.treas.gov", "Nothing: the list is downloaded and searched here", "US Treasury sanctions list.", records::ofac),
@@ -183,11 +199,16 @@ sources! {
     ("wikidata", "Wikidata", Name, "www.wikidata.org", "Name", "Family and social accounts of publicly notable people only.", identity::wikidata),
     ("orcid", "ORCID", Name, "pub.orcid.org", "Name", "Researcher profiles and affiliations.", identity::orcid),
     ("github", "GitHub people", Name, "api.github.com", "Name", "Developer profiles with a matching name.", identity::github_name),
+    ("bluesky", "Bluesky", Name, "public.api.bsky.app", "Name", "Accounts showing this name.", identity::bluesky),
+    ("mastodon", "Mastodon", Name, "mastodon.social", "Name", "Accounts showing this name.", identity::mastodon),
+    ("stackoverflow", "Stack Overflow", Name, "api.stackexchange.com", "Name", "Accounts showing this name.", identity::stackoverflow),
     ("xposedornot", "Breach exposure", Email, "api.xposedornot.com", "Email address", "Public data breaches that included the address.", identity::breaches),
     ("gravatar", "Gravatar", Email, "api.gravatar.com", "SHA-256 of the email", "Public profile and linked accounts.", identity::gravatar),
     ("github-email", "GitHub by email", Email, "api.github.com", "Email address", "Accounts that publish this address.", identity::github_email),
     ("domain", "Email domain", Email, "rdap.org", "The domain only", "Registration record for a private or company domain.", identity::domain),
-    ("usernames", "Username sweep", Username, "About 690 websites", "Username, to each site", "WhatsMyName project dataset, CC BY-SA 4.0.", username::sweep),
+    ("usernames", "Username sweep", Username, "About 590 websites", "Username, to each site", "WhatsMyName project dataset, CC BY-SA 4.0.", username::sweep),
+    ("guessed", "Guessed usernames", Guess, "About 590 websites", "Usernames made from the name or email address, to each site", "Keeps an account made from the name only if its page shows the full name.", username::guessed),
+    ("enformion", "EnformionGO", Lookup, "devapi.enformion.com", "Name, city, state, email and phone", "Paid people search: addresses, phones, emails and relatives. Uses your monthly matches; results are not saved or exported.", enformion::search),
     ("census", "US Census geocoder", Address, "geocoding.geo.census.gov", "Street address", "Standardised address and coordinates.", identity::census),
 }
 
@@ -208,19 +229,28 @@ async fn throttle(id: &'static str) {
     }
 }
 
+/// The API keys the person has entered; empty when not.
+#[derive(Default)]
+pub struct Keys {
+    pub courtlistener: String,
+    pub fec: String,
+    pub tavily: String,
+    pub enformion_name: String,
+    pub enformion_password: String,
+}
+
 pub struct Ctx {
     web: reqwest::Client,
     /// Follows no redirect: a username check reads the first status code.
     pub probe: reqwest::Client,
-    pub courtlistener: String,
-    pub fec: String,
+    pub keys: Keys,
     cache: PathBuf,
 }
 
 pub const AGENT: &str = concat!("Simple-ID/", env!("CARGO_PKG_VERSION"));
 
 impl Ctx {
-    pub fn new(cache: PathBuf, courtlistener: String, fec: String) -> Result<Self, String> {
+    pub fn new(cache: PathBuf, keys: Keys) -> Result<Self, String> {
         let client = |redirect, secs| {
             reqwest::Client::builder()
                 .https_only(true)
@@ -234,8 +264,7 @@ impl Ctx {
         Ok(Self {
             web: client(reqwest::redirect::Policy::limited(3), 45)?,
             probe: client(reqwest::redirect::Policy::none(), 12)?,
-            courtlistener,
-            fec,
+            keys,
             cache,
         })
     }
@@ -248,23 +277,21 @@ impl Ctx {
         headers: &[(&str, String)],
         limit: usize,
     ) -> Result<Option<Vec<u8>>, Fail> {
-        let host = url.host_str().unwrap_or_default().to_string();
-        let mut request = self.web.get(url);
-        for (name, value) in headers {
-            request = request.header(*name, value);
-        }
-        let response = request
-            .send()
-            .await
-            .map_err(|_| Fail::Failed(format!("Couldn't reach {host}.")))?;
-        match response.status().as_u16() {
-            200 => read(response, limit).await.map(Some).map_err(Fail::Failed),
-            404 => Ok(None),
-            429 => Err(Fail::Failed("Rate limited. Try again later.".into())),
-            code => Err(Fail::Failed(format!(
-                "{host} refused the request ({code})."
-            ))),
-        }
+        send(self.web.get(url), headers, limit).await
+    }
+
+    /// Sends JSON and reads JSON back.
+    pub async fn post(
+        &self,
+        address: &str,
+        body: &Value,
+        headers: &[(&str, String)],
+    ) -> Result<Value, Fail> {
+        let request = self.web.post(url(address, &[])?).json(body);
+        let bytes = send(request, headers, 8_000_000)
+            .await?
+            .ok_or_else(|| Fail::Failed("The service was not found.".into()))?;
+        serde_json::from_slice(&bytes).map_err(|_| Fail::Failed("Unexpected response.".into()))
     }
 
     pub async fn json(
@@ -321,6 +348,32 @@ impl Ctx {
                 age.map_or(0, |a| a.as_secs() / 86_400)
             )),
         }
+    }
+}
+
+async fn send(
+    mut request: reqwest::RequestBuilder,
+    headers: &[(&str, String)],
+    limit: usize,
+) -> Result<Option<Vec<u8>>, Fail> {
+    for (name, value) in headers {
+        request = request.header(*name, value);
+    }
+    let response = request.send().await.map_err(|e| {
+        let host = e
+            .url()
+            .and_then(reqwest::Url::host_str)
+            .unwrap_or("the service");
+        Fail::Failed(format!("Couldn't reach {host}."))
+    })?;
+    let host = response.url().host_str().unwrap_or_default().to_string();
+    match response.status().as_u16() {
+        200 => read(response, limit).await.map(Some).map_err(Fail::Failed),
+        404 => Ok(None),
+        429 => Err(Fail::Failed("Rate limited. Try again later.".into())),
+        code => Err(Fail::Failed(format!(
+            "{host} refused the request ({code})."
+        ))),
     }
 }
 
@@ -395,12 +448,27 @@ mod tests {
             email: "a@example.com".into(),
             ..Query::default()
         };
-        assert!(
-            SOURCES
-                .iter()
-                .filter(|s| s.applies(&q))
-                .all(|s| s.input == Input::Email)
+        let asked = |q: &Query| {
+            let ids = SOURCES.iter().filter(|s| s.applies(q)).map(|s| s.id);
+            ids.collect::<Vec<_>>()
+        };
+        assert_eq!(
+            asked(&q),
+            [
+                "web",
+                "xposedornot",
+                "gravatar",
+                "github-email",
+                "domain",
+                "guessed"
+            ]
         );
+        // The paid source runs only when asked for.
+        let paid = Query {
+            enformion: true,
+            ..q.clone()
+        };
+        assert!(!asked(&q).contains(&"enformion") && asked(&paid).contains(&"enformion"));
     }
 }
 
@@ -409,7 +477,7 @@ mod tests {
 #[ignore = "Contacts the public services with test and public-figure inputs"]
 fn live() {
     let cache = std::env::temp_dir().join(crate::store::random());
-    let ctx = Ctx::new(cache.clone(), String::new(), String::new()).expect("client");
+    let ctx = Ctx::new(cache.clone(), Keys::default()).expect("client");
     let named = |first: &str, last: &str| Query {
         first: first.into(),
         last: last.into(),
@@ -418,6 +486,11 @@ fn live() {
     let queries = [
         named("Ada", "Lovelace"),
         named("John", "Smith"),
+        Query {
+            state: "CO".into(),
+            city: "Denver".into(),
+            ..named("John", "Smith")
+        },
         Query {
             email: "test@example.com".into(),
             ..Query::default()

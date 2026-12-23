@@ -159,7 +159,7 @@ fn system_program(name: &str) -> Option<PathBuf> {
 
 fn install_package(kind: &BundleType, file: &Path) -> R<()> {
     let (pkexec, program, args) = package_command(kind, system_program)
-        .ok_or("Update Simple-ID with your package manager.")?;
+        .ok_or("Update Simple ID with your package manager.")?;
     let status = std::process::Command::new(pkexec)
         .arg(program)
         .args(args)
@@ -282,7 +282,7 @@ pub async fn update_install(app: AppHandle) -> R<()> {
         .ok_or("Check for updates first.")?;
     // Nothing is returned unless the download's own signature checks out.
     let bytes = found.download(|_, _| {}, || {}).await.map_err(fail(
-        "The update could not be downloaded or is not signed by Simple-ID. Nothing was changed",
+        "The update could not be downloaded or is not signed by Simple ID. Nothing was changed",
     ))?;
     let name = found
         .download_url

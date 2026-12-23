@@ -24,7 +24,13 @@ struct Searching(tauri::async_runtime::Mutex<()>);
 
 const LOCK: &str = "Workspace locked";
 const IDLE: Duration = Duration::from_secs(600);
-const KEYS: [&str; 2] = ["courtlistener", "fec"];
+const KEYS: [&str; 5] = [
+    "courtlistener",
+    "fec",
+    "tavily",
+    "enformion_name",
+    "enformion_password",
+];
 
 fn dir(app: &AppHandle) -> R<std::path::PathBuf> {
     app.path()
@@ -147,15 +153,21 @@ async fn search(
         .path()
         .app_cache_dir()
         .map_err(|_| "Storage unavailable")?;
-    let (courtlistener, fec) = with(&app.state::<Work>(), &token, |s| {
-        Ok((s.config("courtlistener")?, s.config("fec")?))
+    let keys = with(&app.state::<Work>(), &token, |s| {
+        Ok(sources::Keys {
+            courtlistener: s.config("courtlistener")?,
+            fec: s.config("fec")?,
+            tavily: s.config("tavily")?,
+            enformion_name: s.config("enformion_name")?,
+            enformion_password: s.config("enformion_password")?,
+        })
     })?;
     let searching = app.state::<Searching>();
     let _one = searching
         .0
         .try_lock()
         .map_err(|_| "A search is already running.")?;
-    let ctx = sources::Ctx::new(cache, courtlistener, fec)?;
+    let ctx = sources::Ctx::new(cache, keys)?;
     search::run(&ctx, &query, |event| {
         // Results are not delivered once the workspace has locked.
         if session(&app.state::<Work>(), &token).is_ok() {
@@ -177,7 +189,7 @@ async fn export(app: AppHandle, token: String, ext: String, bytes: Vec<u8>) -> R
     let path = app
         .dialog()
         .file()
-        .set_file_name(format!("Simple-ID report.{ext}"))
+        .set_file_name(format!("Simple ID report.{ext}"))
         .blocking_save_file()
         .ok_or("Cancelled")?
         .into_path()

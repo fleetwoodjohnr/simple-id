@@ -1,18 +1,21 @@
-Simple-ID is now a people search. Enter a name, email, phone number, username or address and get one
-report from free official and open sources: court, wanted, sanctions and exclusion records, donations,
-medical licences, profiles of notable people and their families, developer and researcher profiles,
-breach exposure, and a username check across several hundred sites. Links open people-search, registry
-and family-history sites in your browser.
+Simple ID (formerly written Simple-ID) now searches much more widely.
 
-Free sources give little on relatives or address history for ordinary private people. Simple-ID is not
-a consumer reporting agency; do not use results for employment, housing, credit or insurance decisions.
+- **Web and news search** for profiles, obituaries, court stories and directory pages. Add a free
+  Tavily key in Settings; without one it uses Bing's feed, which often finds nothing.
+- **State records** from CO, CT, DE, IL, NY, OR, TX and WA: licences, business officers and agents,
+  New York medical conduct actions and King County bookings.
+- **Social name search** on Bluesky, Mastodon and Stack Overflow.
+- **Guessed usernames** made from the name and email address, checked on several hundred sites. Searches
+  take a few minutes longer.
+- **EnformionGO** people search with your own account, for addresses, phones and relatives. Its results
+  are not saved or exported.
+- More people-search links.
+
+Simple ID is not a consumer reporting agency; do not use results for employment, housing, credit or
+insurance decisions.
 
 ### Downloads
 
-Simple-ID now ships for Linux only: RPM, DEB or AppImage for x86_64 or ARM64. There are no new
-Windows or macOS builds.
+Linux only: RPM, DEB or AppImage for x86_64 or ARM64.
 
-### Upgrading from 0.1.0
-
-Install by hand once; later versions update themselves. 0.2.0 starts a new workspace. Cases from 0.1.0
-are left on disk but not opened.
+Version 0.2.0 updates itself from Settings → Updates. From 0.1.0, install by hand.

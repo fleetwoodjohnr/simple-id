@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Simple-ID",
+  "productName": "Simple ID",
   "mainBinaryName": "simple-id",
   "identifier": "dev.simpleid.desktop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1470",
@@ -15,7 +15,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Simple-ID",
+        "title": "Simple ID",
         "width": 1280,
         "height": 820,
         "minWidth": 920,
@@ -67,7 +67,7 @@
       "icons/128x128.png",
       "icons/128x128@2x.png"
     ],
-    "copyright": "Simple-ID contributors",
+    "copyright": "Simple ID contributors",
     "createUpdaterArtifacts": false,
     "linux": {
       "deb": {

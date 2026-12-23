@@ -73,7 +73,7 @@ pub fn verify(meta: &[u8], signature: &str, keys: &[&str]) -> Result<(ReleaseMet
                 .and_then(|k| PublicKey::decode(&k).ok())
                 .is_some_and(|k| k.verify(meta, &signature, false).is_ok())
         })
-        .ok_or_else(|| String::from("the release information is not signed by Simple-ID"))?;
+        .ok_or_else(|| String::from("the release information is not signed by Simple ID"))?;
     let meta = serde_json::from_slice(meta)
         .map_err(|_| String::from("the release information is not readable"))?;
     Ok((meta, signer))

@@ -48,7 +48,7 @@ export function Shell() {
           <Logo />
           {!collapsed && (
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-semibold">Simple-ID</span>
+              <span className="block truncate text-[13px] font-semibold">Simple ID</span>
               <span className="block text-[11px] text-text-3">{searching ? 'Searching…' : 'Unlocked'}</span>
             </span>
           )}

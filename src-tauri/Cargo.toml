@@ -1,7 +1,7 @@
 [package]
 name = "simple-id"
 description = "Public-record and open-source people search"
-authors = ["Simple-ID contributors"]
+authors = ["Simple ID contributors"]
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -24,8 +24,9 @@ hex = "0.4"
 sha2 = "0.11"
 time = { version = "0.3", features = ["formatting"] }
 rusqlite = { version = "0.44", features = ["bundled-sqlcipher-vendored-openssl"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip"] }
 futures-util = "0.3"
+roxmltree = "0.21"
 data-encoding = "2"
 minisign-verify = "0.2"
 semver = "1"

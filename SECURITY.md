@@ -1,25 +1,28 @@
 # Security and privacy
 
-Simple-ID has not had an independent security review.
+Simple ID has not had an independent security review.
 
 ## What leaves your computer
 
 A search sends parts of what you typed, directly from your computer, to the services below. Each sees
-your IP address. There is no Simple-ID server, account or telemetry.
+your IP address. There is no Simple ID server, account or telemetry.
 
 | Sent | To |
 |---|---|
-| Name | api.fbi.gov, www.bop.gov, www.courtlistener.com, www.wikidata.org, pub.orcid.org, api.github.com |
-| Name and state | api.open.fec.gov, npiregistry.cms.hhs.gov |
+| Name, city, state, and any email, phone, username or address | www.bing.com, or api.tavily.com once you add its key |
+| Name, city and state | news.google.com |
+| Name and state | data.colorado.gov, data.ct.gov, data.delaware.gov, data.illinois.gov, data.ny.gov, health.data.ny.gov, data.oregon.gov, data.texas.gov, data.wa.gov, data.kingcounty.gov, api.open.fec.gov, npiregistry.cms.hhs.gov |
+| Name | api.fbi.gov, www.bop.gov, www.courtlistener.com, www.wikidata.org, pub.orcid.org, api.github.com, public.api.bsky.app, mastodon.social, api.stackexchange.com |
+| Name, city, state, email and phone, **only when switched on** | devapi.enformion.com, with your account's name and password |
 | Nothing (lists are downloaded, then searched locally) | sanctionslistservice.ofac.treas.gov, oig.hhs.gov |
 | Email address | api.xposedornot.com, api.github.com |
 | SHA-256 of the email address | api.gravatar.com |
 | Domain of a private email address | rdap.org and the registry it redirects to |
-| Username | each of about 600 websites in the WhatsMyName dataset |
+| Username, usernames guessed from the name, and the part of the email before `@` | each of about 590 websites in the WhatsMyName dataset |
 | Street address | geocoding.geo.census.gov |
 | Version check | github.com |
 
-A username search is visible to every site checked; some are dating or, if you turn them on, adult
+A username search, including the guessed ones that run for any name or email search, is visible to every site checked; some are dating or, if you turn them on, adult
 sites. Search Links send your terms to the site only when you click one.
 
 ## Storage
@@ -29,6 +32,7 @@ sites. Search Links send your terms to the site only when you click one.
   once by the recovery key. Losing both loses the data.
 - The workspace locks after ten idle minutes. While unlocked, a compromised operating system or a
   process with your access can read it. No claim is made about swap, screenshots or memory erasure.
+- EnformionGO results are held in the window's memory only: not saved, not exported.
 - Exports are plain files. The downloaded OFAC and HHS lists are public data, cached unencrypted.
 - Deleting a report removes it from the database; it is not a guarantee against disk forensics.
 

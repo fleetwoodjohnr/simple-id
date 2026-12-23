@@ -18,6 +18,8 @@ pub struct Query {
     pub state: String,
     pub birth_year: Option<i32>,
     pub nsfw: bool,
+    /// Spend EnformionGO matches on this search.
+    pub enformion: bool,
 }
 
 impl Query {
