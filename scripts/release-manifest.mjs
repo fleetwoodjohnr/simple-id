@@ -10,10 +10,7 @@ import { pathToFileURL } from 'node:url'
 export const REPOSITORY = 'fleetwoodjohnr/simple-id'
 /** How long release information stays valid; `sign-release.sh --refresh` renews it. */
 export const VALID_DAYS = 180
-const REQUIRED = [
-  ...['x86_64', 'aarch64'].flatMap((a) => [`linux-${a}`, `linux-${a}-appimage`, `linux-${a}-deb`, `linux-${a}-rpm`, `darwin-${a}-app`, `windows-${a}-nsis`]),
-  'windows-x86_64-msi',
-]
+const REQUIRED = ['x86_64', 'aarch64'].flatMap((a) => [`linux-${a}`, `linux-${a}-appimage`, `linux-${a}-deb`, `linux-${a}-rpm`])
 
 /** Verifies a Tauri (minisign) signature, its trusted comment, and the version it names. */
 export function verifyArtifact(bytes, encodedSignature, encodedKey, expectedVersion) {
@@ -36,13 +33,12 @@ export function verifyArtifact(bytes, encodedSignature, encodedKey, expectedVers
 
 /** Which updater platforms a file name serves. */
 export function platforms(name, version) {
-  const m = name.match(/^Simple-ID_(.+?)_(linux|windows|darwin)-(x86_64|aarch64|universal)(\.AppImage|\.deb|\.rpm|-setup\.exe|\.msi|\.app\.tar\.gz)$/)
+  const m = name.match(/^Simple-ID_(.+?)_linux-(x86_64|aarch64)\.(AppImage|deb|rpm)$/)
   if (!m || m[1] !== version) return []
-  const [, , os, arch, ext] = m
-  const kind = { '.AppImage': 'appimage', '.deb': 'deb', '.rpm': 'rpm', '-setup.exe': 'nsis', '.msi': 'msi', '.app.tar.gz': 'app' }[ext]
-  const archs = arch === 'universal' ? ['x86_64', 'aarch64'] : [arch]
+  const [, , arch, ext] = m
+  const kind = ext.toLowerCase()
   // deb and rpm copies install their own package; plain `linux-<arch>` lets other copies learn about a new version.
-  return archs.flatMap((a) => [`${os}-${a}-${kind}`, ...(kind === 'appimage' ? [`${os}-${a}`] : [])])
+  return [`linux-${arch}-${kind}`, ...(kind === 'appimage' ? [`linux-${arch}`] : [])]
 }
 
 export function releaseMeta(version, artifacts, now) {

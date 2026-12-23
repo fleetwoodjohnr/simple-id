@@ -57,7 +57,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["appimage", "deb", "rpm"],
     "category": "Utility",
     "homepage": "https://github.com/fleetwoodjohnr/simple-id",
     "license": "MIT OR Apache-2.0",
@@ -65,9 +65,7 @@
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
+      "icons/128x128@2x.png"
     ],
     "copyright": "Simple-ID contributors",
     "createUpdaterArtifacts": false,
@@ -89,10 +87,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU2NUU5RUM0QkU5QjE4N0EKUldSNkdKdSt4SjVlNWtUOHM4WU5hbzhjQ2JER1h0SkJFUmdGWlROVURKS2wzam5Pd0JySGI3ZG0K",
       "endpoints": [],
-      "requireSignedVersion": true,
-      "windows": {
-        "installMode": "passive"
-      }
+      "requireSignedVersion": true
     }
   }
 }

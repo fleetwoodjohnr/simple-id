@@ -9,11 +9,8 @@ a consumer reporting agency; do not use results for employment, housing, credit 
 
 ### Downloads
 
-- **Windows** — x86_64 EXE or MSI, or the ARM64 EXE.
-- **macOS** — the universal DMG.
-- **Linux** — RPM, DEB or AppImage for x86_64 or ARM64.
-
-Windows installers have no publisher signature and the Mac app is not notarised.
+Simple-ID now ships for Linux only: RPM, DEB or AppImage for x86_64 or ARM64. There are no new
+Windows or macOS builds.
 
 ### Upgrading from 0.1.0
 
