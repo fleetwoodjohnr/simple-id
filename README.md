@@ -4,8 +4,8 @@
 [![Desktop checks](https://github.com/fleetwoodjohnr/simple-id/actions/workflows/ci.yml/badge.svg)](https://github.com/fleetwoodjohnr/simple-id/actions/workflows/ci.yml)
 
 Simple-ID searches public records and open sources about a person and collects the results in one
-report. Enter a name, email address, phone number, username or street address. It runs on Windows,
-macOS and Linux, and keeps saved reports encrypted on your computer.
+report. Enter a name, email address, phone number, username or street address. It runs on Linux and
+keeps saved reports encrypted on your computer.
 
 ![A report, shown with made-up data](docs/report.png)
 
@@ -49,12 +49,12 @@ and what failed. "Nothing found" never means nothing exists.
 
 Download from [Releases](https://github.com/fleetwoodjohnr/simple-id/releases):
 
-- **Windows** — `x86_64` EXE or MSI for Intel and AMD, `aarch64` EXE for Windows on Arm.
-- **macOS** — the universal DMG.
-- **Linux** — RPM (Fedora), DEB (Debian, Ubuntu) or AppImage, `x86_64` or `aarch64`.
+- **Fedora, openSUSE** — RPM.
+- **Debian, Ubuntu** — DEB.
+- **Other distributions** — AppImage.
 
-Windows builds have no publisher signature and the Mac build is ad hoc signed without notarisation,
-so both systems will warn you on first start.
+Each comes for `x86_64` and `aarch64`. Windows and macOS are no longer built; 0.1.0 was their last
+release.
 
 Versions from 0.2.0 check GitHub for updates once a day (Settings → Updates) and install them after
 verifying their signature. 0.1.0 has no updater: install 0.2.0 by hand.
@@ -72,12 +72,11 @@ Optional free keys, entered in Settings, are stored in the encrypted database:
 - [CourtListener token](https://www.courtlistener.com/register/) — required for court records.
 - [api.data.gov key](https://api.data.gov/signup/) — for donations; without it the shared demo key runs out quickly.
 
-Shortcuts: Ctrl/⌘ + K new search, Ctrl/⌘ + L lock, Ctrl/⌘ + B sidebar. The app locks after ten
+Shortcuts: Ctrl + K new search, Ctrl + L lock, Ctrl + B sidebar. The app locks after ten
 minutes without input.
 
-Data lives in `~/.local/share/dev.simpleid.desktop` (Linux), `%LOCALAPPDATA%\dev.simpleid.desktop`
-(Windows) or `~/Library/Application Support/dev.simpleid.desktop` (macOS). Cases made with 0.1.0 stay
-on disk but are not shown by 0.2.0.
+Data lives in `~/.local/share/dev.simpleid.desktop`. Cases made with 0.1.0 stay on disk but are not
+shown by 0.2.0.
 
 ## Build and test
 
@@ -104,7 +103,7 @@ cargo test --workspace --locked
 
 1. Set the version in `package.json`, `package-lock.json`, `Cargo.toml` and `src-tauri/tauri.conf.json`;
    update `RELEASE_NOTES.md`.
-2. Push a `vX.Y.Z` tag. The Release workflow builds every platform and leaves a **draft**.
+2. Push a `vX.Y.Z` tag. The Release workflow builds both architectures and leaves a **draft**.
 3. On the computer with the release key: `scripts/sign-release.sh vX.Y.Z`. It checks build provenance,
    signs and publishes. The signed release information lasts 180 days; renew it with
    `scripts/sign-release.sh --refresh vX.Y.Z`.

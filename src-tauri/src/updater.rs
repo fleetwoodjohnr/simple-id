@@ -182,7 +182,7 @@ fn cannot_install() -> Option<&'static str> {
         return Some("Flatpak keeps this app up to date: use your software center.");
     }
     match tauri::utils::platform::bundle_type() {
-        Some(BundleType::AppImage | BundleType::Nsis | BundleType::Msi | BundleType::App) => None,
+        Some(BundleType::AppImage) => None,
         Some(ref kind @ (BundleType::Deb | BundleType::Rpm))
             if package_command(kind, system_program).is_some() =>
         {

@@ -11,9 +11,6 @@ test('file names map to updater platforms', () => {
   assert.deepEqual(platforms('Simple-ID_1.2.0_linux-x86_64.AppImage', '1.2.0'), ['linux-x86_64-appimage', 'linux-x86_64'])
   assert.deepEqual(platforms('Simple-ID_1.2.0_linux-aarch64.rpm', '1.2.0'), ['linux-aarch64-rpm'])
   assert.deepEqual(platforms('Simple-ID_1.1.0_linux-x86_64.deb', '1.2.0'), [])
-  assert.deepEqual(platforms('Simple-ID_1.2.0_windows-aarch64-setup.exe', '1.2.0'), ['windows-aarch64-nsis'])
-  assert.deepEqual(platforms('Simple-ID_1.2.0_darwin-universal.app.tar.gz', '1.2.0'), ['darwin-x86_64-app', 'darwin-aarch64-app'])
-  assert.deepEqual(platforms('Simple-ID_1.2.0_darwin-universal.dmg', '1.2.0'), [])
 })
 
 test('a signed release is described; a tampered or wrongly versioned one is refused', async () => {
