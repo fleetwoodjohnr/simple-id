@@ -1,45 +1,72 @@
+"""Desktop workflow in a temporary profile. A phone-only search needs no network."""
 import os
 from wd import Session
+
 s = Session(os.environ["APP"], os.environ["HOME"])
+
+
 def click(label):
-    s.click(f'//button[normalize-space(.)="{label}"]',15)
-def write(name,value):
-    s.type_into(f'//*[@name="{name}"]',value)
+    s.click(f'//button[normalize-space(.)="{label}" or @aria-label="{label}"]', 15)
+
+
+def write(name, value):
+    s.type_into(f'//*[@name="{name}"]', value)
+
+
+def see(text):
+    s.wait(f'//*[contains(normalize-space(.),"{text}")]', 20)
+
+
 try:
-    s.wait('//input[@name="confirm"]',20)
-    s.shot("welcome")
-    for name in ("password","confirm"):
-        write(name, "Synthetic-Testing-Only")
+    s.wait('//input[@name="confirm"]', 20)
+    s.shot("1-welcome")
+    write("password", "Synthetic-Testing-Only")
+    write("confirm", "Synthetic-Testing-Only")
     click("Create workspace")
+    see("Save your recovery key")
     click("I saved my key")
-    click("New investigation")
-    write("name","Example case")
-    write("purpose","Synthetic tests only")
-    click("Create investigation")
-    click("Find evidence")
-    write("name","Synthetic test organization")
-    write("source","Test document")
-    write("text","Synthetic test finding")
-    click("Save evidence")
-    s.wait('//h2[.="Synthetic test organization"]',15)
-    s.shot("evidence")
-    write("text","Not yet independently confirmed")
-    click("Record assessment")
-    click("Relationship Graph")
-    write("text","Synthetic affiliation")
-    write("target","Example group")
-    click("Add documented link")
-    s.wait("//canvas",15)
-    s.shot("graph")
-    click("Timeline")
-    assert "Synthetic test organization" in s.text("//section")
+
+    s.wait('//input[@name="first"]', 15)
+    s.shot("2-search")
+    write("phone", "202-456-1111")
+    s.click('//button[@type="submit"]', 15)
+    see("(202) 456-1111")
+    s.shot("3-summary")
+
+    click("Add finding")
+    s.click('//select[@name="category"]/option[@value="people"]', 15)
+    write("title", "Synthetic Relative")
+    write("relation", "Sister")
+    write("address", "1 Example Road, Austin, TX")
+    s.click('//form//button[@type="submit"]', 15)
+    see("Synthetic Relative (Sister)")
+    s.click('//button[@role="tab"][contains(.,"Relatives")]', 15)
+    s.wait('//button[contains(.,"Search this person")]', 15)
+    s.shot("4-relatives")
+    s.click('//button[@role="tab"][contains(.,"Search Links")]', 15)
+    see("TruePeopleSearch (phone)")
+    s.shot("5-links")
+    # Adding a finding saved the report without being asked.
+    see("Saved. Changes are kept automatically.")
+
     click("Reports")
-    assert "Synthetic test finding" not in s.text("//section")
-    click("Lock workspace")
-    write("password","Synthetic-Testing-Only")
+    see("202-456-1111")
+    s.shot("6-reports")
+    click("Data Sources")
+    see("HHS exclusions")
+    s.shot("7-sources")
+    click("Settings")
+    see("Version 0.2.0")
+    click("Dark")
+    s.shot("8-settings-dark")
+
+    click("Lock")
+    write("password", "Synthetic-Testing-Only")
     click("Unlock")
-    s.wait('//span[contains(.,"Example case")]',20)
-    s.shot("overview")
+    click("Reports")
+    s.click('//button[contains(.,"202-456-1111")]', 15)
+    see("Synthetic Relative (Sister)")
+    s.shot("9-reopened-dark")
     print("Desktop workflow passed")
 finally:
     s.close()

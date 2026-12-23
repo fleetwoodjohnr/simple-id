@@ -1,5 +1,26 @@
 {
- "identifier":"main",
- "windows":["main"],
- "permissions":["allow-initialized","allow-unlock","allow-action","allow-lock","allow-package-case","allow-export"]
+  "identifier": "main",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-initialized",
+    "allow-unlock",
+    "allow-lock",
+    "allow-touch",
+    "allow-report-list",
+    "allow-report-get",
+    "allow-report-save",
+    "allow-report-delete",
+    "allow-key-status",
+    "allow-key-set",
+    "allow-source-list",
+    "allow-search",
+    "allow-export",
+    "allow-open-url",
+    "allow-update-info",
+    "allow-update-automatic",
+    "allow-update-check",
+    "allow-update-install"
+  ]
 }
