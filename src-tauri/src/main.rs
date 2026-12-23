@@ -1,7 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-mod package;
+mod search;
 mod sources;
 mod store;
+mod update;
+mod updater;
+
 use serde_json::{Value, json};
 use std::{
     io::Write,
@@ -9,34 +12,57 @@ use std::{
     time::{Duration, Instant},
 };
 use store::{R, Session};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, ipc::Channel};
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 
 #[derive(Default)]
 struct Work(Mutex<Option<Session>>);
+/// One search at a time, so that a double click cannot double the requests sent to each source.
+#[derive(Default)]
+struct Searching(tauri::async_runtime::Mutex<()>);
+
 const LOCK: &str = "Workspace locked";
+const IDLE: Duration = Duration::from_secs(600);
+const KEYS: [&str; 2] = ["courtlistener", "fec"];
+
 fn dir(app: &AppHandle) -> R<std::path::PathBuf> {
     app.path()
         .app_local_data_dir()
-        .map_err(|_| "Storage unavailable")
+        .map_err(|_| "Storage unavailable".into())
 }
+
+/// Drops an idle session, then checks the token.
 fn session<'a>(w: &'a Work, token: &str) -> R<MutexGuard<'a, Option<Session>>> {
     let mut guard = w.0.lock().map_err(|_| LOCK)?;
-    if guard
-        .as_ref()
-        .is_some_and(|s| s.touched.elapsed() >= Duration::from_secs(600))
-    {
+    if guard.as_ref().is_some_and(|s| s.touched.elapsed() >= IDLE) {
         *guard = None;
     }
     if guard.as_ref().is_none_or(|s| s.token != token) {
-        return Err(LOCK);
+        return Err(LOCK.into());
     }
     Ok(guard)
 }
+
+/// Runs `f` on the unlocked session and counts it as activity.
+fn with<T>(w: &Work, token: &str, f: impl FnOnce(&Session) -> R<T>) -> R<T> {
+    let mut guard = session(w, token)?;
+    let s = guard.as_mut().ok_or(LOCK)?;
+    s.touched = Instant::now();
+    f(s)
+}
+
+pub fn lock_session(app: &AppHandle) {
+    if let Ok(mut g) = app.state::<Work>().0.lock() {
+        *g = None;
+    }
+}
+
 #[tauri::command]
 fn initialized(app: AppHandle) -> R<bool> {
-    Ok(dir(&app)?.join("keys").exists())
+    Ok(dir(&app)?.join(store::KEY_FILE).exists())
 }
+
 #[tauri::command]
 async fn unlock(app: AppHandle, password: String, create: bool) -> R<Value> {
     let path = dir(&app)?;
@@ -45,80 +71,119 @@ async fn unlock(app: AppHandle, password: String, create: bool) -> R<Value> {
         tauri::async_runtime::spawn_blocking(move || Session::unlock(&path, &password, create))
             .await
             .map_err(|_| LOCK)??;
-    let mut view = s.snapshot()?;
-    view["recovery"] = json!(recovery);
+    let view = json!({"token": s.token, "recovery": recovery});
     *app.state::<Work>().0.lock().map_err(|_| LOCK)? = Some(s);
     Ok(view)
 }
+
 #[tauri::command]
-fn lock(w: State<Work>) {
-    if let Ok(mut g) = w.0.lock() {
-        *g = None
-    }
+fn lock(app: AppHandle) {
+    lock_session(&app);
 }
+
 #[tauri::command]
-async fn action(app: AppHandle, token: String, case: String, op: String, data: Value) -> R<Value> {
-    let w = app.state::<Work>();
-    let get = |k: &str| data[k].as_str().unwrap_or("").trim();
-    let fetched = if op == "lookup" {
-        {
-            let guard = session(&w, &token)?;
-            if guard
-                .as_ref()
-                .and_then(|s| s.active.as_ref())
-                .is_none_or(|(id, _)| id != &case)
-                || data["organization"] != true
-            {
-                return Err("Confirm organization research first.");
-            }
-        }
-        Some(sources::lookup(get("provider"), get("identifier"), get("contact")).await?)
-    } else {
-        None
-    };
-    let mut guard = session(&w, &token)?;
-    let s = guard.as_mut().ok_or(LOCK)?;
-    s.touched = Instant::now();
-    let dir = dir(&app)?;
-    match op.as_str() {
-        "create" => {
-            s.create(&dir, get("name"), get("purpose"))?;
-        }
-        "select" => s.select(&dir, get("id"))?,
-        "archive" => s.archive(get("id"))?,
-        "touch" => return Ok(Value::Null),
-        "lookup" => s.append(&case, "source", fetched.ok_or("No result")?)?,
-        "manual" | "note" | "link" | "review" | "task" => {
-            if get("text").is_empty() {
-                return Err("Details required.");
-            }
-            s.append(&case, &op, data)?
-        }
-        _ => return Err("Unsupported action"),
-    }
-    s.snapshot()
+fn touch(w: State<Work>, token: String) -> R<()> {
+    with(&w, &token, |_| Ok(()))
 }
+
+#[tauri::command]
+fn report_list(w: State<Work>, token: String) -> R<Vec<Value>> {
+    with(&w, &token, Session::list)
+}
+
+#[tauri::command]
+fn report_get(w: State<Work>, token: String, id: String) -> R<Value> {
+    with(&w, &token, |s| s.get(&id))
+}
+
+#[tauri::command]
+fn report_save(w: State<Work>, token: String, id: String, name: String, body: Value) -> R<String> {
+    with(&w, &token, |s| s.save(&id, &name, &body))
+}
+
+#[tauri::command]
+fn report_delete(w: State<Work>, token: String, id: String) -> R<()> {
+    with(&w, &token, |s| s.delete(&id))
+}
+
+/// Which API keys are set. The keys themselves never go back to the window.
+#[tauri::command]
+fn key_status(w: State<Work>, token: String) -> R<Value> {
+    with(&w, &token, |s| {
+        let mut out = json!({});
+        for name in KEYS {
+            out[name] = json!(!s.config(name)?.is_empty());
+        }
+        Ok(out)
+    })
+}
+
+#[tauri::command]
+fn key_set(w: State<Work>, token: String, name: String, value: String) -> R<()> {
+    let value = value.trim();
+    if !KEYS.contains(&name.as_str())
+        || value.len() > 200
+        || !value.chars().all(|c| c.is_ascii_graphic())
+    {
+        return Err("That does not look like an API key.".into());
+    }
+    with(&w, &token, |s| s.set_config(&name, value))
+}
+
+#[tauri::command]
+fn source_list() -> &'static [sources::Source] {
+    sources::SOURCES
+}
+
+#[tauri::command]
+async fn search(
+    app: AppHandle,
+    token: String,
+    query: search::Query,
+    on_event: Channel<search::Event>,
+) -> R<()> {
+    let query = query.checked()?;
+    let cache = app
+        .path()
+        .app_cache_dir()
+        .map_err(|_| "Storage unavailable")?;
+    let (courtlistener, fec) = with(&app.state::<Work>(), &token, |s| {
+        Ok((s.config("courtlistener")?, s.config("fec")?))
+    })?;
+    let searching = app.state::<Searching>();
+    let _one = searching
+        .0
+        .try_lock()
+        .map_err(|_| "A search is already running.")?;
+    let ctx = sources::Ctx::new(cache, courtlistener, fec)?;
+    search::run(&ctx, &query, |event| {
+        // Results are not delivered once the workspace has locked.
+        if session(&app.state::<Work>(), &token).is_ok() {
+            let _ = on_event.send(event);
+        }
+    })
+    .await;
+    Ok(())
+}
+
+/// Saves an export to a new file the person chooses.
 #[tauri::command]
 async fn export(app: AppHandle, token: String, ext: String, bytes: Vec<u8>) -> R<()> {
     let w = app.state::<Work>();
     drop(session(&w, &token)?);
-    if !matches!(
-        ext.as_str(),
-        "pdf" | "docx" | "md" | "csv" | "html" | "json" | "png" | "svg"
-    ) || bytes.len() > 25000000
-    {
-        return Err("Unsupported export");
+    if !matches!(ext.as_str(), "pdf" | "html" | "json") || bytes.len() > 25_000_000 {
+        return Err("Unsupported export".into());
     }
     let path = app
         .dialog()
         .file()
-        .set_file_name(format!("Report.{ext}"))
+        .set_file_name(format!("Simple-ID report.{ext}"))
         .blocking_save_file()
         .ok_or("Cancelled")?
         .into_path()
         .map_err(|_| "Invalid path")?;
     if path.extension().and_then(|v| v.to_str()) != Some(ext.as_str()) {
-        return Err("Keep the chosen extension.");
+        return Err("Keep the chosen extension.".into());
     }
     let _guard = session(&w, &token)?;
     let mut options = std::fs::OpenOptions::new();
@@ -130,11 +195,29 @@ async fn export(app: AppHandle, token: String, ext: String, bytes: Vec<u8>) -> R
     let mut f = options
         .create_new(true)
         .open(path)
-        .map_err(|_| "Choose a new filename in a writable directory.")?;
+        .map_err(|_| "Choose a new filename in a writable folder.")?;
     f.write_all(&bytes)
-        .and_then(|_| f.sync_all())
-        .map_err(|_| "Export failed")
+        .and_then(|()| f.sync_all())
+        .map_err(|_| "Export failed".into())
 }
+
+fn web_address(url: &str) -> bool {
+    url.len() <= 4000
+        && reqwest::Url::parse(url)
+            .is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.host().is_some())
+}
+
+/// Opens a link in the browser. Addresses come from providers, so only web ones are opened.
+#[tauri::command]
+fn open_url(app: AppHandle, url: String) -> R<()> {
+    if !web_address(&url) {
+        return Err("Only web addresses can be opened.".into());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|_| "Couldn't open the browser.".into())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -143,12 +226,17 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Work::default())
+        .manage(Searching::default())
+        .manage(updater::Pending::default())
         .setup(|app| {
             let a = app.handle().clone();
             std::thread::spawn(move || {
                 loop {
                     std::thread::sleep(Duration::from_secs(2));
+                    // Locks an idle session even when the window sends nothing.
                     let _ = session(&a.state::<Work>(), "").is_ok();
                 }
             });
@@ -156,12 +244,40 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             initialized,
-            package::package_case,
             unlock,
             lock,
-            action,
-            export
+            touch,
+            report_list,
+            report_get,
+            report_save,
+            report_delete,
+            key_status,
+            key_set,
+            source_list,
+            search,
+            export,
+            open_url,
+            updater::update_info,
+            updater::update_automatic,
+            updater::update_check,
+            updater::update_install,
         ])
         .run(tauri::generate_context!())
         .expect("Desktop initialization failed");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_web_addresses_open() {
+        assert!(super::web_address("https://example.com/a?b=1"));
+        for bad in [
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "smb://host/x",
+            "not a url",
+        ] {
+            assert!(!super::web_address(bad), "{bad}");
+        }
+    }
 }

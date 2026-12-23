@@ -1,13 +1,21 @@
-First development release of Simple-ID. Create encrypted cases, record sources, review claims, explore relationships and export evidence reports. Organization lookups support GLEIF LEIs and SEC CIKs. An authorized administrative contact is required for SEC.
+Simple-ID is now a people search. Enter a name, email, phone number, username or address and get one
+report from free official and open sources: court, wanted, sanctions and exclusion records, donations,
+medical licences, profiles of notable people and their families, developer and researcher profiles,
+breach exposure, and a username check across several hundred sites. Links open people-search, registry
+and family-history sites in your browser.
+
+Free sources give little on relatives or address history for ordinary private people. Simple-ID is not
+a consumer reporting agency; do not use results for employment, housing, credit or insurance decisions.
 
 ### Downloads
 
-- **Windows** — Choose the x86_64 EXE or MSI for Intel and AMD, or the ARM64 EXE for Windows on Arm.
-- **macOS** — Use the universal DMG for Intel and Apple Silicon.
-- **Linux** — Choose the RPM for Fedora, the DEB for Debian or Ubuntu, or the AppImage. Pick x86_64 or ARM64 to match your computer.
+- **Windows** — x86_64 EXE or MSI, or the ARM64 EXE.
+- **macOS** — the universal DMG.
+- **Linux** — RPM, DEB or AppImage for x86_64 or ARM64.
 
-### Before use
+Windows installers have no publisher signature and the Mac app is not notarised.
 
-This early build is intended for synthetic and approved test data. It has not undergone independent security review. Windows installers lack a publisher signature and the Mac app is ad hoc signed without notarization. There is no automatic updater. Save the workspace recovery key separately and keep an encrypted case backup. Reports are plaintext.
+### Upgrading from 0.1.0
 
-Compare downloads against SHA256SUMS and verify GitHub build provenance with `gh attestation verify FILE --repo fleetwoodjohnr/simple-id`. See the [guide](https://github.com/fleetwoodjohnr/simple-id/blob/v0.1.0/README.md) and [known limitations](https://github.com/fleetwoodjohnr/simple-id/blob/v0.1.0/SECURITY.md).
+Install by hand once; later versions update themselves. 0.2.0 starts a new workspace. Cases from 0.1.0
+are left on disk but not opened.

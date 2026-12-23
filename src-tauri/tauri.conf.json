@@ -3,7 +3,7 @@
   "productName": "Simple-ID",
   "mainBinaryName": "simple-id",
   "identifier": "dev.simpleid.desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1470",
@@ -61,7 +61,7 @@
     "category": "Utility",
     "homepage": "https://github.com/fleetwoodjohnr/simple-id",
     "license": "MIT OR Apache-2.0",
-    "shortDescription": "Local evidence and research workspace",
+    "shortDescription": "Public-record and open-source people search",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -82,6 +82,16 @@
           "libappindicator-gtk3",
           "fuse3"
         ]
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU2NUU5RUM0QkU5QjE4N0EKUldSNkdKdSt4SjVlNWtUOHM4WU5hbzhjQ2JER1h0SkJFUmdGWlROVURKS2wzam5Pd0JySGI3ZG0K",
+      "endpoints": [],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
       }
     }
   }
