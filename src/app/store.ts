@@ -1,6 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { create } from 'zustand'
-import { emptyQuery, newReport, queryName, type Finding, type Query, type Report, type SourceStatus } from './report'
+import { emptyQuery, newReport, queryName, savable, type Finding, type Query, type Report, type SourceStatus } from './report'
 import { storedAccent, storedTheme, type ThemePref } from './theme'
 
 export type Page = 'search' | 'reports' | 'sources' | 'settings'
@@ -84,7 +84,7 @@ export async function save() {
   const id = reportId || crypto.randomUUID()
   set({ reportId: id })
   try {
-    await call('report_save', { id, name: queryName(report.query), body: report })
+    await call('report_save', { id, name: queryName(report.query), body: savable(report) })
   } catch (error) {
     if (get().reportId === id) set({ reportId })
     throw error

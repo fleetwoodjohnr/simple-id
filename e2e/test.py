@@ -1,4 +1,4 @@
-"""Desktop workflow in a temporary profile. A phone-only search needs no network."""
+"""Desktop workflow in a temporary profile, offline (see run.sh): a phone search still works."""
 import os
 from wd import Session
 
@@ -54,9 +54,11 @@ try:
     s.shot("6-reports")
     click("Data Sources")
     see("HHS exclusions")
+    see("EnformionGO")
     s.shot("7-sources")
     click("Settings")
-    see("Version 0.2.0")
+    see("Version 0.3.0")
+    see("Tavily key")
     click("Dark")
     s.shot("8-settings-dark")
 

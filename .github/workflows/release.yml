@@ -85,4 +85,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" --verify-tag --draft --title "Simple-ID $TAG" --notes-file RELEASE_NOTES.md release/*
+          gh release create "$TAG" --verify-tag --draft --title "Simple ID $TAG" --notes-file RELEASE_NOTES.md release/*

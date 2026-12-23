@@ -2,7 +2,7 @@
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max'
 
 export const NOTICE =
-  'Simple-ID is not a consumer reporting agency. Its results are not a consumer report under the Fair Credit Reporting Act and must not be used to decide on employment, housing, credit, insurance or any other eligibility. Matches may concern a different person with the same name. Use it lawfully, and not to stalk or harass anyone.'
+  'Simple ID is not a consumer reporting agency. Its results are not a consumer report under the Fair Credit Reporting Act and must not be used to decide on employment, housing, credit, insurance or any other eligibility. Matches may concern a different person with the same name. Use it lawfully, and not to stalk or harass anyone.'
 
 export type Query = {
   first: string
@@ -16,11 +16,13 @@ export type Query = {
   state: string
   birthYear: number | null
   nsfw: boolean
+  /** Spend EnformionGO matches on this search. */
+  enformion: boolean
 }
 
-export const emptyQuery: Query = { first: '', middle: '', last: '', email: '', phone: '', username: '', address: '', city: '', state: '', birthYear: null, nsfw: false }
+export const emptyQuery: Query = { first: '', middle: '', last: '', email: '', phone: '', username: '', address: '', city: '', state: '', birthYear: null, nsfw: false, enformion: false }
 
-export type Category = 'contact' | 'people' | 'court' | 'watchlist' | 'work' | 'donations' | 'social' | 'breaches'
+export type Category = 'contact' | 'people' | 'court' | 'watchlist' | 'work' | 'donations' | 'social' | 'web' | 'breaches' | 'enformion'
 
 export type Finding = {
   key: string
@@ -58,8 +60,10 @@ export const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'watchlist', label: 'Watchlists' },
   { id: 'work', label: 'Work & Licences' },
   { id: 'donations', label: 'Donations' },
-  { id: 'social', label: 'Social & Web' },
+  { id: 'social', label: 'Social' },
+  { id: 'web', label: 'Web & News' },
   { id: 'breaches', label: 'Breaches' },
+  { id: 'enformion', label: 'EnformionGO' },
 ]
 
 export type Level = 'confirmed' | 'likely' | 'possible' | 'rejected'
@@ -69,8 +73,18 @@ export const level = (f: Finding): Level => (f.verdict === 'yes' ? 'confirmed' :
 /** Counts towards the summary and exports by default: confirmed, or likely and not rejected. */
 export const trusted = (f: Finding) => level(f) === 'confirmed' || level(f) === 'likely'
 
+/** EnformionGO's terms forbid storing its results or merging them with other data. */
+export const storable = (f: Finding) => f.category !== 'enformion'
+
 /** A category's findings. Anything with an address also belongs under contact. */
-export const inCategory = (f: Finding, category: Category) => f.category === category || (category === 'contact' && !!f.address)
+export const inCategory = (f: Finding, category: Category) => f.category === category || (category === 'contact' && !!f.address && storable(f))
+
+/** A report as it may be written to disk. */
+export function savable(report: Report): Report {
+  const statuses = { ...report.statuses }
+  if (statuses.enformion?.status === 'done') statuses.enformion = { status: 'skipped', count: 0, message: 'Results are not saved. Search again to see them.' }
+  return { ...report, findings: report.findings.filter(storable), statuses }
+}
 
 const ORDER: Record<Level, number> = { confirmed: 0, likely: 1, possible: 2, rejected: 3 }
 export const ranked = (findings: Finding[]) => [...findings].sort((a, b) => ORDER[level(a)] - ORDER[level(b)])

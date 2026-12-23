@@ -247,13 +247,13 @@ fn parse_leie(data: &str, q: &Query) -> Vec<Finding> {
 }
 
 pub async fn courtlistener(ctx: &Ctx, q: &Query) -> Out {
-    if ctx.courtlistener.is_empty() {
+    if ctx.keys.courtlistener.is_empty() {
         return Err(Fail::Skipped(
             "Add a free CourtListener token in Settings.".into(),
         ));
     }
     let phrase = format!("\"{}\"", q.full_name());
-    let auth = [("Authorization", format!("Token {}", ctx.courtlistener))];
+    let auth = [("Authorization", format!("Token {}", ctx.keys.courtlistener))];
     let mut findings = vec![];
     let mut elsewhere = 0;
     for kind in ["r", "o"] {
@@ -338,10 +338,10 @@ fn parse_court(data: &Value, q: &Query) -> (Vec<Finding>, usize) {
 
 pub async fn fec(ctx: &Ctx, q: &Query) -> Out {
     let name = q.full_name();
-    let key = if ctx.fec.is_empty() {
+    let key = if ctx.keys.fec.is_empty() {
         "DEMO_KEY"
     } else {
-        &ctx.fec
+        &ctx.keys.fec
     };
     let mut params = vec![
         ("contributor_name", name.as_str()),

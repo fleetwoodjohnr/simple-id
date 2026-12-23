@@ -23,6 +23,12 @@ export function links(q: Query): Link[] {
     add('People search', 'FastPeopleSearch', `https://www.fastpeoplesearch.com/name/${slug(name)}${citySt}`)
     add('People search', 'CyberBackgroundChecks', `https://www.cyberbackgroundchecks.com/people/${slug(name)}${q.state ? `/${slug(q.state)}` : ''}`)
 
+    add('People search', 'Whitepages', `https://www.whitepages.com/name/${e(name.replace(/\s+/g, '-'))}${q.city && q.state ? `/${e(q.city.replace(/\s+/g, '-'))}-${q.state}` : q.state ? `/${q.state}` : ''}`)
+    add('People search', 'ThatsThem', `https://thatsthem.com/name/${e(name.replace(/\s+/g, '-'))}${q.city && q.state ? `/${e(q.city.replace(/\s+/g, '-'))}-${q.state}` : ''}`)
+    add('People search', 'Spokeo', `https://www.spokeo.com/${e(name.replace(/\s+/g, '-'))}`)
+    add('People search', 'Radaris', `https://radaris.com/p/${e(q.first)}/${e(q.last)}/`)
+    add('People search', 'USPhoneBook', `https://www.usphonebook.com/${slug(name)}`)
+
     add('Court & criminal', 'Sex offender registry (NSOPW)', 'https://www.nsopw.gov/search-public-sex-offender-registries')
     add('Court & criminal', 'Victim notification / custody (VINELink)', 'https://vinelink.vineapps.com/')
     add('Court & criminal', 'Federal court cases (PACER locator)', 'https://pcl.uscourts.gov/')
@@ -53,6 +59,8 @@ export function links(q: Query): Link[] {
       const dashed = `${national.slice(0, 3)}-${national.slice(3, 6)}-${national.slice(6)}`
       add('Phone owner', 'TruePeopleSearch (phone)', `https://www.truepeoplesearch.com/results?phoneno=${national}`)
       add('Phone owner', 'FastPeopleSearch (phone)', `https://www.fastpeoplesearch.com/${dashed}`)
+      add('Phone owner', 'USPhoneBook (phone)', `https://www.usphonebook.com/${dashed}`)
+      add('Phone owner', 'ThatsThem (phone)', `https://thatsthem.com/phone/${dashed}`)
       add('Phone owner', 'Web search for the number', web(`"${dashed}" OR "(${national.slice(0, 3)}) ${dashed.slice(4)}"`))
     } else {
       add('Phone owner', 'Web search for the number', web(`"${q.phone}"`))

@@ -49,7 +49,7 @@ export function App() {
     watchSystemTheme()
     invoke<Source[]>('source_list').then(
       (sources) => set({ sources }),
-      () => toast('Open Simple-ID as a desktop application.', true),
+      () => toast('Open Simple ID as a desktop application.', true),
     )
     const keys = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !get().token) return

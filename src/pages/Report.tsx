@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Check, Download, ExternalLink, Plus, Save, Search, Trash2, X } from 'lucide-react'
 import { FORMATS, render, type Format } from '../app/export'
 import { links } from '../app/links'
-import { CATEGORIES, inCategory, judge, level, nameQuery, queryName, ranked, trusted, type Category, type Finding, type Report } from '../app/report'
-import { call, closeReport, edit, run, save, startSearch, toast, useApp } from '../app/store'
+import { CATEGORIES, inCategory, judge, level, nameQuery, queryName, ranked, storable, trusted, type Category, type Finding, type Report } from '../app/report'
+import { call, closeReport, edit, run, save, set, startSearch, toast, useApp } from '../app/store'
 import { Badge, Btn, Card, Field, IconBtn, Menu, MenuContent, MenuItem, MenuSep, MenuTrigger, Modal, Page, Switch, cx, inputCls } from '../ui'
 
 type Tab = 'summary' | Category | 'links' | 'notes' | 'sources'
@@ -27,10 +27,14 @@ export function ReportView({ report }: { report: Report }) {
       toast('Report exported. The file is not encrypted.')
     })
 
+  const sections = sectionsOf(report)
+  const skipped = Object.entries(report.statuses).filter(([, s]) => s.status === 'skipped' && s.message.includes('Settings'))
+  const labels = useApp((s) => skipped.map(([id]) => s.sources.find((x) => x.id === id)?.label ?? id).join(', '))
+
   const count = (category: Category) => report.findings.filter((f) => inCategory(f, category) && level(f) !== 'rejected').length
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: 'summary', label: 'Summary' },
-    ...CATEGORIES.map((c) => ({ ...c, count: count(c.id) })),
+    ...sections.map((c) => ({ ...c, count: count(c.id) })),
     { id: 'links', label: 'Search Links' },
     { id: 'notes', label: 'Notes' },
     { id: 'sources', label: 'Sources', count: running || undefined },
@@ -90,6 +94,14 @@ export function ReportView({ report }: { report: Report }) {
           ))}
         </ul>
         <div role="tabpanel" className="min-w-0 flex-1 space-y-3">
+          {labels && (
+            <p className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-panel p-3 text-[12.5px] text-text-2">
+              <span className="min-w-0 flex-1">Not searched for want of a key: {labels}.</span>
+              <Btn size="sm" onClick={() => set({ page: 'settings' })}>
+                Add keys
+              </Btn>
+            </p>
+          )}
           {tab === 'summary' && <Summary report={report} go={setTab} />}
           {category && <Findings report={report} category={category.id} />}
           {tab === 'links' && <Links report={report} />}
@@ -107,21 +119,26 @@ export function ReportView({ report }: { report: Report }) {
           {tab === 'sources' && <Statuses report={report} />}
         </div>
       </div>
-      <AddFinding open={adding} close={() => setAdding(false)} initial={category?.id ?? 'contact'} />
+      <AddFinding open={adding} close={() => setAdding(false)} initial={category && category.id !== 'enformion' ? category.id : 'contact'} />
     </Page>
   )
 }
 
+/** EnformionGO appears only when it was asked. */
+const sectionsOf = (report: Report) => CATEGORIES.filter((c) => c.id !== 'enformion' || report.statuses.enformion)
+
 function Summary({ report, go }: { report: Report; go: (tab: Tab) => void }) {
-  const good = report.findings.filter(trusted)
+  // EnformionGO results stay on their own tab: not merged with the rest.
+  const good = report.findings.filter((f) => storable(f) && trusted(f))
   const unreviewed = report.findings.filter((f) => level(f) === 'possible').length
   const unique = (values: string[]) => [...new Set(values.filter(Boolean))]
   const q = report.query
   const facts: [string, string[]][] = [
     ['Searched for', unique([[q.first, q.middle, q.last].filter(Boolean).join(' '), q.email, q.phone, q.username, q.address, [q.city, q.state].filter(Boolean).join(', '), q.birthYear ? `born ${q.birthYear}` : ''])],
     ['Addresses', unique(good.map((f) => f.address))],
-    ['Phone numbers', unique(good.flatMap((f) => (f.source === 'phone' ? [f.title] : f.fields.filter(([k]) => k === 'Practice phone').map(([, v]) => v))))],
-    ['Associated people', unique(good.filter((f) => f.category === 'people').map((f) => (f.relation ? `${f.title} (${f.relation})` : f.title)))],
+    ['Phone numbers', unique(good.flatMap((f) => (f.source === 'phone' ? [f.title] : f.fields.filter(([k]) => k === 'Practice phone' || k === 'Phone').map(([, v]) => v))))],
+    ['Email addresses', unique(good.flatMap((f) => f.fields.filter(([k]) => k === 'Email' || k === 'Public email').map(([, v]) => v)))],
+    ['Associated people', unique(good.filter(isPerson).map((f) => (f.relation ? `${f.title} (${f.relation})` : f.title)))],
   ]
   return (
     <>
@@ -136,7 +153,7 @@ function Summary({ report, go }: { report: Report; go: (tab: Tab) => void }) {
         </dl>
       </Card>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {CATEGORIES.map((c) => {
+        {sectionsOf(report).map((c) => {
           const all = report.findings.filter((f) => inCategory(f, c.id))
           return (
             <button key={c.id} onClick={() => go(c.id)} className="rounded-xl border border-border bg-panel p-3 text-left hover:bg-hover">
@@ -156,12 +173,16 @@ function Summary({ report, go }: { report: Report; go: (tab: Tab) => void }) {
   )
 }
 
+/** A record naming a person, not a page about one. */
+const isPerson = (f: Finding) => f.category === 'people' && f.source !== 'web' && f.source !== 'news'
+
 function Findings({ report, category }: { report: Report; category: Category }) {
   const [rejected, setRejected] = useState(false)
   const all = ranked(report.findings.filter((f) => inCategory(f, category)))
   const hidden = all.filter((f) => level(f) === 'rejected').length
   return (
     <>
+      {category === 'enformion' && all.length > 0 && <p className="text-[12.5px] text-text-2">From your EnformionGO account. Its terms do not allow storing these, so they are not saved or exported.</p>}
       {all
         .filter((f) => rejected || level(f) !== 'rejected')
         .map((f) => (
@@ -169,7 +190,9 @@ function Findings({ report, category }: { report: Report; category: Category }) 
         ))}
       {all.length === hidden && (
         <Card>
-          <p className="text-[13px] text-text-2">Nothing found here. That does not mean nothing exists: free sources are incomplete. Try Search Links, or add what you find by hand.</p>
+          <p className="text-[13px] text-text-2">
+            {category === 'enformion' ? 'Nothing from EnformionGO. Its results are never saved, so search again to see them. See Sources for what happened.' : 'Nothing found here. That does not mean nothing exists: free sources are incomplete. Try Search Links, or add what you find by hand.'}
+          </p>
         </Card>
       )}
       {hidden > 0 && (
@@ -217,7 +240,7 @@ function FindingCard({ finding: f }: { finding: Finding }) {
             <ExternalLink className="size-3.5" /> Open source
           </Btn>
         )}
-        {f.category === 'people' && (
+        {(isPerson(f) || (f.category === 'enformion' && f.relation)) && (
           <Btn size="sm" variant="ghost" onClick={() => void startSearch(nameQuery(f.title))}>
             <Search className="size-3.5" /> Search this person
           </Btn>
@@ -240,7 +263,7 @@ function Links({ report }: { report: Report }) {
   const groups = [...new Set(all.map((l) => l.group))]
   return (
     <>
-      <p className="text-[12.5px] leading-relaxed text-text-2">These open in your browser. Simple-ID does not read them. Add anything useful with “Add finding”. Opening a link sends your search terms to that site.</p>
+      <p className="text-[12.5px] leading-relaxed text-text-2">These open in your browser. Simple ID does not read them. Add anything useful with “Add finding”. Opening a link sends your search terms to that site.</p>
       {groups.map((group) => (
         <Card key={group} title={group}>
           <div className="flex flex-wrap gap-2">
@@ -315,7 +338,7 @@ function AddFinding({ open: shown, close, initial }: { open: boolean; close: () 
       <form onSubmit={submit} className="space-y-3 pb-2">
         <Field label="Section">
           <select name="category" className={inputCls} value={section} onChange={(e) => setChosen(e.target.value as Category)}>
-            {CATEGORIES.map((c) => (
+            {CATEGORIES.filter((c) => c.id !== 'enformion').map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
               </option>

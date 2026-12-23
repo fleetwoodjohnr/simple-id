@@ -1,12 +1,12 @@
 import { useApp } from '../app/store'
 import { Badge, Card, Page } from '../ui'
 
-const INPUTS: Record<string, string> = { name: 'Name', email: 'Email', username: 'Username', address: 'Address' }
+const INPUTS: Record<string, string> = { name: 'Name', email: 'Email', username: 'Username', address: 'Address', any: 'Anything', guess: 'Name or email', lookup: 'When switched on' }
 
 export function SourcesPage() {
   const sources = useApp((s) => s.sources)
   return (
-    <Page title="Data Sources" description="Free official and open sources. Searches run only when you press Search.">
+    <Page title="Data Sources" description="Official and open sources, and services you give a key for. Searches run only when you press Search.">
       <div className="mx-auto grid max-w-4xl gap-3 sm:grid-cols-2">
         {sources.map((s) => (
           <Card key={s.id}>

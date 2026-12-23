@@ -265,6 +265,111 @@ pub async fn github_name(ctx: &Ctx, q: &Query) -> Out {
     Ok(findings.into())
 }
 
+/// A social account, kept only if the name it shows is the one searched for.
+fn account(
+    q: &Query,
+    site: &str,
+    handle: &str,
+    name: &str,
+    link: String,
+    place: &str,
+) -> Option<Finding> {
+    let person = Person {
+        // Display names carry emoji and the like, which `words` drops.
+        name: words(name).join(" "),
+        city: mentioned(&q.city, place),
+        state: mentioned(&q.state, place),
+        birth_year: None,
+    };
+    let matched = score(q, &person)?;
+    Some(
+        Finding::new("social", format!("{site}: {handle}"), matched)
+            .url(link)
+            .field("Name", name)
+            .field("Location", place),
+    )
+}
+
+fn parse_bluesky(data: &Value, q: &Query) -> Vec<Finding> {
+    list(&data["actors"])
+        .iter()
+        .filter_map(|a| {
+            let handle = text(&a["handle"]);
+            let link = format!("https://bsky.app/profile/{handle}");
+            let found = account(q, "Bluesky", &handle, &text(&a["displayName"]), link, "")?;
+            Some(found.field("Bio", text(&a["description"])))
+        })
+        .collect()
+}
+
+pub async fn bluesky(ctx: &Ctx, q: &Query) -> Out {
+    let data = ctx
+        .json(
+            "https://public.api.bsky.app/xrpc/app.bsky.actor.searchActors",
+            &[("q", &q.full_name()), ("limit", "50")],
+            &[],
+        )
+        .await?
+        .ok_or_else(missing)?;
+    super::rows(&data, "/actors")?;
+    Ok(parse_bluesky(&data, q).into())
+}
+
+pub async fn mastodon(ctx: &Ctx, q: &Query) -> Out {
+    let data = ctx
+        .json(
+            "https://mastodon.social/api/v2/search",
+            &[("q", &q.full_name()), ("type", "accounts"), ("limit", "40")],
+            &[],
+        )
+        .await?
+        .ok_or_else(missing)?;
+    let found: Vec<Finding> = list(super::rows(&data, "/accounts")?)
+        .iter()
+        .filter_map(|a| {
+            account(
+                q,
+                "Mastodon",
+                &text(&a["acct"]),
+                &text(&a["display_name"]),
+                text(&a["url"]),
+                "",
+            )
+        })
+        .collect();
+    Ok(found.into())
+}
+
+pub async fn stackoverflow(ctx: &Ctx, q: &Query) -> Out {
+    let data = ctx
+        .json(
+            "https://api.stackexchange.com/2.3/users",
+            &[
+                ("inname", &q.full_name()),
+                ("site", "stackoverflow"),
+                ("pagesize", "50"),
+            ],
+            &[],
+        )
+        .await?
+        .ok_or_else(missing)?;
+    let found: Vec<Finding> = list(super::rows(&data, "/items")?)
+        .iter()
+        .filter_map(|u| {
+            let found = account(
+                q,
+                "Stack Overflow",
+                &text(&u["user_id"]),
+                &text(&u["display_name"]),
+                text(&u["link"]),
+                &text(&u["location"]),
+            )?;
+            Some(found.field("Website", text(&u["website_url"])))
+        })
+        .collect();
+    Ok(found.into())
+}
+
 pub async fn github_email(ctx: &Ctx, q: &Query) -> Out {
     let mut findings = vec![];
     for login in github_users(ctx, &format!("\"{}\" in:email", q.email)).await? {
@@ -530,5 +635,22 @@ mod tests {
         );
         assert_eq!(mentioned("Austin", "Austin, TX"), "Austin");
         assert_eq!(mentioned("TX", "Berlin"), "");
+    }
+
+    #[test]
+    fn social_accounts_need_the_same_name() {
+        let q = Query {
+            first: "Alex".into(),
+            last: "Example".into(),
+            ..Query::default()
+        };
+        let data = serde_json::json!({"actors": [
+            {"handle": "a.bsky.social", "displayName": "Alex Example 🌵", "description": "hi"},
+            {"handle": "b.bsky.social", "displayName": "Alex Example Fan Club"},
+            {"handle": "c.bsky.social"},
+        ]});
+        let found = parse_bluesky(&data, &q);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].url, "https://bsky.app/profile/a.bsky.social");
     }
 }

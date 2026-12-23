@@ -7,6 +7,9 @@ import { call, checkUpdates, run, toast, useApp } from '../app/store'
 import { Badge, Btn, Card, Page, Switch, cx, inputCls } from '../ui'
 
 const KEYS = [
+  { name: 'tavily', label: 'Tavily key (web search)', hint: 'Recommended. Free: 1,000 searches a month, no card. One person takes about ten.', signup: 'https://app.tavily.com/' },
+  { name: 'enformion_name', label: 'EnformionGO access profile name', hint: 'For addresses, phones and relatives. 100 free matches a month, then paid. Written for business use.', signup: 'https://go.enformion.com/' },
+  { name: 'enformion_password', label: 'EnformionGO access profile password', hint: 'From the Keys page of your EnformionGO account.', signup: 'https://go.enformion.com/' },
   { name: 'courtlistener', label: 'CourtListener token', hint: 'Needed for court records. Free account: 5 requests a minute, 125 a day.', signup: 'https://www.courtlistener.com/register/' },
   { name: 'fec', label: 'api.data.gov key (campaign donations)', hint: 'Optional. Without one the shared demo key is used, which runs out quickly.', signup: 'https://api.data.gov/signup/' },
 ]

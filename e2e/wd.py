@@ -1,4 +1,4 @@
-"""Minimal W3C WebDriver client for driving the Simple-ID through tauri-driver.
+"""Minimal W3C WebDriver client for driving the Simple ID through tauri-driver.
 Standard library only."""
 import base64, json, os, subprocess, time, urllib.request
 

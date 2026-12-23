@@ -66,7 +66,7 @@ export async function manifest(root, tag, pubkey, now = Math.floor(Date.now() / 
   }
   const missing = required.filter((k) => !feed[k])
   if (missing.length) throw new Error(`Incomplete release, missing: ${missing.join(', ')}`)
-  const notes = `Simple-ID ${version}. What changed: https://github.com/${REPOSITORY}/releases/tag/${tag}`
+  const notes = `Simple ID ${version}. What changed: https://github.com/${REPOSITORY}/releases/tag/${tag}`
   await writeFile(path.join(root, 'latest.json'), JSON.stringify({ version, notes, pub_date: new Date(now * 1000).toISOString(), platforms: feed }, null, 2) + '\n')
   await writeFile(path.join(root, 'release-meta.json'), releaseMeta(version, artifacts, now))
   await writeFile(path.join(root, 'SHA256SUMS'), Object.entries(artifacts).map(([n, h]) => `${h}  ${n}`).join('\n') + '\n')
