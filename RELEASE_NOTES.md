@@ -1,5 +1,6 @@
-**New in 0.3.1:**
+**New in 0.3.2:**
 
+- Fixed: exporting a report always failed with "Choose a new filename in a writable folder".
 - The Save dialog for reports is now your desktop's own, so it follows the file
   manager you chose, such as Simple Files 0.2. It needs `xdg-desktop-portal`, which nearly every
   desktop has; without it, `zenity` is used if installed.

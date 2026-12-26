@@ -3,7 +3,7 @@
   "productName": "Simple ID",
   "mainBinaryName": "simple-id",
   "identifier": "dev.simpleid.desktop",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1470",

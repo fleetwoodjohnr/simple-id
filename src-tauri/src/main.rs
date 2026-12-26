@@ -178,6 +178,17 @@ async fn search(
     Ok(())
 }
 
+/// Creates a file only its owner can read, never replacing one that is there.
+fn new_file(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.write(true).create_new(true).open(path)
+}
+
 /// Saves an export to a new file the person chooses.
 #[tauri::command]
 async fn export(app: AppHandle, token: String, ext: String, bytes: Vec<u8>) -> R<()> {
@@ -198,16 +209,7 @@ async fn export(app: AppHandle, token: String, ext: String, bytes: Vec<u8>) -> R
         return Err("Keep the chosen extension.".into());
     }
     let _guard = session(&w, &token)?;
-    let mut options = std::fs::OpenOptions::new();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut f = options
-        .create_new(true)
-        .open(path)
-        .map_err(|_| "Choose a new filename in a writable folder.")?;
+    let mut f = new_file(&path).map_err(|_| "Choose a new filename in a writable folder.")?;
     f.write_all(&bytes)
         .and_then(|()| f.sync_all())
         .map_err(|_| "Export failed".into())
@@ -280,6 +282,19 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_export_is_written_and_never_replaces_a_file() {
+        use std::io::Write;
+        let path = std::env::temp_dir().join(format!("simple-id-export-{}", std::process::id()));
+        super::new_file(&path)
+            .unwrap()
+            .write_all(b"report")
+            .unwrap();
+        assert!(super::new_file(&path).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"report");
+        std::fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn only_web_addresses_open() {
         assert!(super::web_address("https://example.com/a?b=1"));
