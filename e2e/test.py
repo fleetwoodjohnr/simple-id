@@ -57,7 +57,7 @@ try:
     see("EnformionGO")
     s.shot("7-sources")
     click("Settings")
-    see("Version 0.3.0")
+    see("Version 0.3.1")
     see("Tavily key")
     click("Dark")
     s.shot("8-settings-dark")

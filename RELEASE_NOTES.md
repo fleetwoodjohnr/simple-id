@@ -1,3 +1,11 @@
+**New in 0.3.1:**
+
+- The Save dialog for reports is now your desktop's own, so it follows the file
+  manager you chose, such as Simple Files 0.2. It needs `xdg-desktop-portal`, which nearly every
+  desktop has; without it, `zenity` is used if installed.
+
+**New in 0.3.0:**
+
 Simple ID (formerly written Simple-ID) now searches much more widely.
 
 - **Web and news search** for profiles, obituaries, court stories and directory pages. Add a free
@@ -18,4 +26,4 @@ insurance decisions.
 
 Linux only: RPM, DEB or AppImage for x86_64 or ARM64.
 
-Version 0.2.0 updates itself from Settings → Updates. From 0.1.0, install by hand.
+Versions 0.2.0 and later update themselves from Settings → Updates. From 0.1.0, install by hand.
